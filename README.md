@@ -161,6 +161,7 @@ Status conventions:
 - `(owner_id, status, issue_date)` supports finalized inclusive date-range reports.
 - `(document_id, position)` is unique and orders line items.
 - PostgreSQL check constraints mirror money, quantity, rate, status, and discount-shape invariants.
+- Django persistent database connections are disabled because the application runs under ASGI. For higher connection throughput, put PostgreSQL behind a bounded pooler instead of enabling thread-local `CONN_MAX_AGE`.
 - Mutations serialize on the parent document row; this is simple and correct for document-sized workloads. Very high write contention could later use versioned optimistic concurrency, but financial snapshot visibility must remain explicit.
 - The report is one aggregate query over document snapshots. If reporting volume becomes extreme, partitioning or materialized summaries can be considered without changing calculation truth.
 

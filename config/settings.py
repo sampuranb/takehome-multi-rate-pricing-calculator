@@ -82,8 +82,9 @@ database_url = required_environment("DATABASE_URL")
 try:
     default_database = dj_database_url.parse(
         database_url,
-        conn_max_age=60,
-        conn_health_checks=True,
+        # Django persistent connections are thread-local and must stay disabled
+        # under ASGI. Use an external or psycopg connection pool when needed.
+        conn_max_age=0,
     )
 except ValueError as error:
     raise ImproperlyConfigured(f"DATABASE_URL is invalid: {error}") from error
