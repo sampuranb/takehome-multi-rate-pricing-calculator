@@ -30,6 +30,7 @@ from pricing.forms import DateRangeForm, DocumentForm, LineItemForm
 from pricing.models import Document
 from pricing.services import (
     CalculationError,
+    DocumentNotFinalized,
     DocumentNotFound,
     EmptyDocument,
     ImmutableDocument,
@@ -37,6 +38,7 @@ from pricing.services import (
     add_line,
     create_document,
     delete_document,
+    duplicate_document,
     finalize_document,
     get_owned_document,
     remove_line,
@@ -288,6 +290,18 @@ def document_finalize(request: HttpRequest, document_id: int) -> HttpResponse:
     except (EmptyDocument, ImmutableDocument) as error:
         return HttpResponse(str(error), status=409)
     return _mutation_success(request, document_id)
+
+
+@better_auth_required
+@require_POST
+def document_duplicate(request: HttpRequest, document_id: int) -> HttpResponse:
+    try:
+        duplicate = duplicate_document(request.auth_user.id, document_id)
+    except DocumentNotFound as error:
+        raise Http404 from error
+    except DocumentNotFinalized as error:
+        return HttpResponse(str(error), status=409)
+    return redirect("document-detail", document_id=duplicate.id)
 
 
 @better_auth_required

@@ -140,11 +140,11 @@ PRICING_BASE_URL=http://localhost:8000 \
   npm run test:e2e
 ```
 
-It creates two unique accounts, builds the worked example, finalizes it, proves HTML/API immutability, checks the report, and verifies tenant isolation.
+It creates two unique accounts, builds the worked example, finalizes it, duplicates the finalized snapshot into an independent draft, proves HTML/API immutability, checks the report, and verifies tenant isolation.
 
 ## API
 
-The OpenAPI document is at `/api/openapi.json`. Stable operations cover document CRUD, line creation/update/deletion, finalization, and the finalized summary report. Explicit request schemas reject `owner_id`, status, identifiers, positions, timestamps, and every calculated field.
+The OpenAPI document is at `/api/openapi.json`. Stable operations cover document CRUD, line creation/update/deletion, finalization, finalized-document duplication, and the finalized summary report. Explicit request schemas reject `owner_id`, status, identifiers, positions, timestamps, and every calculated field.
 
 Status conventions:
 
@@ -167,4 +167,4 @@ Status conventions:
 
 ## Deliberately deferred
 
-Duplicate-finalized-document, server-rendered PDF, email delivery, background jobs, and a client-side framework are intentionally out of scope. The printable view uses native browser printing and stored snapshots.
+Server-rendered PDF, email delivery, background jobs, and a client-side framework are intentionally out of scope. The printable view uses native browser printing and stored snapshots.

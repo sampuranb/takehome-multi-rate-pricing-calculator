@@ -48,6 +48,7 @@ test("complete pricing lifecycle and tenant isolation", async ({ browser }) => {
 
   const firstContext = await browser.newContext();
   const first = await firstContext.newPage();
+  await first.setViewportSize({ width: 375, height: 812 });
   await signUp(first, firstEmail, "First Reviewer");
 
   await first.getByRole("link", { name: "Create document" }).click();
@@ -100,6 +101,13 @@ test("complete pricing lifecycle and tenant isolation", async ({ browser }) => {
   });
   expect(mutation.status()).toBe(409);
 
+  await first.getByRole("button", { name: "Duplicate as draft" }).click();
+  await expect(first.getByRole("heading", { name: `Copy of ${title}` })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Save details" })).toBeVisible();
+  await expect(first.getByLabel("Document totals")).toContainText("421.50");
+  const duplicateURL = first.url().split("?")[0];
+  expect(duplicateURL).not.toBe(documentURL);
+
   await first.getByRole("link", { name: "Reports" }).click();
   await first.getByLabel("Start date").fill(issueDate);
   await first.getByLabel("End date").fill(issueDate);
@@ -110,8 +118,11 @@ test("complete pricing lifecycle and tenant isolation", async ({ browser }) => {
   const second = await secondContext.newPage();
   await signUp(second, secondEmail, "Second Reviewer");
   await expect(second.getByText(title)).toHaveCount(0);
+  await expect(second.getByText(`Copy of ${title}`)).toHaveCount(0);
   const foreignHTML = await second.request.get(documentURL);
   expect(foreignHTML.status()).toBe(404);
+  const foreignDuplicateHTML = await second.request.get(duplicateURL);
+  expect(foreignDuplicateHTML.status()).toBe(404);
   const foreignAPI = await second.request.get(`${baseURL}/api/documents/${documentId}`);
   expect(foreignAPI.status()).toBe(404);
 

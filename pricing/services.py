@@ -283,6 +283,10 @@ class EmptyDocument(Exception):
     """A document needs at least one line before finalization."""
 
 
+class DocumentNotFinalized(Exception):
+    """Only a finalized document can be used as a duplication source."""
+
+
 def get_owned_document(owner_id: str, document_id: int, *, for_update: bool = False):
     """Resolve by owner and identifier together so cross-owner access looks absent."""
     from pricing.models import Document
@@ -459,3 +463,39 @@ def finalize_document(owner_id: str, document_id: int):
     document.status = Document.Status.FINALIZED
     _save_validated(document, update_fields=["status", "updated_at"])
     return document
+
+
+@transaction.atomic
+def duplicate_document(owner_id: str, document_id: int):
+    """Copy one owned finalized document into an independent draft."""
+    from pricing.models import Document, LineItem
+
+    source = get_owned_document(owner_id, document_id, for_update=True)
+    if source.status != Document.Status.FINALIZED:
+        raise DocumentNotFinalized("Only finalized documents can be duplicated.")
+
+    duplicate = Document(
+        owner_id=owner_id,
+        title=f"Copy of {source.title}"[:200],
+        customer_name=source.customer_name,
+        issue_date=source.issue_date,
+        status=Document.Status.DRAFT,
+    )
+    _save_validated(duplicate)
+
+    for source_line in source.lines.select_for_update().all():
+        line = LineItem(
+            document=duplicate,
+            position=source_line.position,
+            description=source_line.description,
+            quantity=source_line.quantity,
+            unit_price_cents=source_line.unit_price_cents,
+            fixed_discount_cents=source_line.fixed_discount_cents,
+            discount_percent=source_line.discount_percent,
+            tax_percent=source_line.tax_percent,
+        )
+        apply_line_snapshot(line, _line_calculation(line))
+        _save_validated(line)
+
+    recalculate_document(duplicate)
+    return duplicate

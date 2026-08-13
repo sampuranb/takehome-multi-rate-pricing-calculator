@@ -20,6 +20,7 @@ from pricing.models import Document
 from pricing.services import (
     MAX_QUANTITY,
     CalculationError,
+    DocumentNotFinalized,
     DocumentNotFound,
     EmptyDocument,
     ImmutableDocument,
@@ -28,6 +29,7 @@ from pricing.services import (
     calculate_line,
     create_document,
     delete_document,
+    duplicate_document,
     finalize_document,
     get_owned_document,
     parse_money_to_cents,
@@ -226,6 +228,7 @@ def not_found_error(request: HttpRequest, _error_value: Exception):
 
 @api.exception_handler(ImmutableDocument)
 @api.exception_handler(EmptyDocument)
+@api.exception_handler(DocumentNotFinalized)
 def immutable_error(request: HttpRequest, error: ImmutableDocument):
     return _error(request, 409, str(error))
 
@@ -275,6 +278,16 @@ def delete_document_endpoint(request: HttpRequest, document_id: int):
 )
 def finalize_document_endpoint(request: HttpRequest, document_id: int):
     return document_output(finalize_document(request.auth.id, document_id))
+
+
+@api.post(
+    "/documents/{document_id}/duplicate",
+    response={201: DocumentOut},
+    operation_id="duplicate_document",
+)
+def duplicate_document_endpoint(request: HttpRequest, document_id: int):
+    duplicate = duplicate_document(request.auth.id, document_id)
+    return Status(201, document_output(duplicate))
 
 
 @api.get(

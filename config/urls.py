@@ -12,6 +12,7 @@ from pricing.views import (
     document_create,
     document_delete,
     document_detail,
+    document_duplicate,
     document_finalize,
     document_update,
     home,
@@ -69,6 +70,11 @@ urlpatterns = [
         "documents/<int:document_id>/finalize",
         document_finalize,
         name="document-finalize",
+    ),
+    path(
+        "documents/<int:document_id>/duplicate",
+        document_duplicate,
+        name="document-duplicate",
     ),
     path("documents/<int:document_id>/lines", line_add, name="line-add"),
     path(

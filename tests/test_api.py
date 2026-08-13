@@ -245,6 +245,7 @@ def test_openapi_documents_explicit_stable_operations():
         "update_document",
         "delete_document",
         "finalize_document",
+        "duplicate_document",
         "create_document_line",
         "update_document_line",
         "delete_document_line",
@@ -254,6 +255,7 @@ def test_openapi_documents_explicit_stable_operations():
         "/api/documents": {"get", "post"},
         "/api/documents/{document_id}": {"get", "put", "delete"},
         "/api/documents/{document_id}/finalize": {"post"},
+        "/api/documents/{document_id}/duplicate": {"post"},
         "/api/documents/{document_id}/lines": {"post"},
         "/api/documents/{document_id}/lines/{line_id}": {"put", "delete"},
         "/api/reports/summary": {"get"},
@@ -347,6 +349,7 @@ def test_print_view_is_owned_snapshot_only_and_omits_controls(monkeypatch):
         b"Remove",
         b"Delete draft",
         b"Finalize document",
+        b"Duplicate as draft",
     ]:
         assert control not in content
 

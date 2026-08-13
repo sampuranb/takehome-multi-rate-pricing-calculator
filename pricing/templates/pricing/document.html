@@ -38,6 +38,9 @@
         <aside class="notice locked-notice{% if print_mode %} no-print{% endif %}" role="status">
           <div><p class="eyebrow">Finalized</p><h2>Snapshots are locked.</h2></div>
           <p>This document is read-only and its stored totals will not change.</p>
+          {% if not print_mode %}<form method="post" action="{% url 'document-duplicate' document.id %}">
+            {% csrf_token %}<button type="submit" class="button-secondary">Duplicate as draft</button>
+          </form>{% endif %}
         </aside>
       {% endif %}
 

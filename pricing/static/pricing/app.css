@@ -352,7 +352,12 @@ h3 { margin-bottom: 0.6rem; font-size: 1.1rem; }
 
 .notice h2, .notice p { margin-bottom: 0; }
 .notice > p { color: var(--ink-soft); }
-.locked-notice { border-color: var(--success); background: var(--success-soft); }
+.locked-notice {
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr) auto;
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+.locked-notice > form { margin: 0; }
 
 .form-grid {
   display: grid;
