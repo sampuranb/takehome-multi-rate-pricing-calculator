@@ -94,16 +94,24 @@ The Better Auth service must trust the Django browser origin, for example `http:
 
 ## Docker Compose
 
-Set secrets in the shell or a local `.env` file (excluded from the image context):
+The standalone stack includes Pricing, Better Auth, and one isolated PostgreSQL
+database for each. Docker Desktop or Docker Engine with Compose v2, OpenSSL, and
+curl are the only requirements.
 
 ```bash
-export POSTGRES_PASSWORD='replace-with-a-random-database-password'
-export DJANGO_SECRET_KEY='replace-with-at-least-50-random-characters-for-production'
-export BETTER_AUTH_URL='http://host.docker.internal:3005'
-docker compose up --build
+./scripts/setup.sh
 ```
 
-Compose starts PostgreSQL, runs migrations once, then starts the non-root web container. Better Auth is intentionally external and retains its separate database. `docker compose down` preserves PostgreSQL data; add `--volumes` only when you intentionally want to delete local data.
+The setup script generates private random secrets once, builds the images, runs
+Django and Better Auth migrations, waits for readiness, and verifies real
+account creation and session retrieval. Open <http://localhost:8000>; Better
+Auth is available at <http://localhost:3005>.
+
+Re-run `./scripts/setup.sh --skip-build` to preserve and reuse images, accounts,
+and documents. `docker compose down` stops containers without deleting either
+database volume. The Better Auth build is pinned to an immutable public-suite
+commit. If port 3005 is occupied, choose another on the first run with
+`AUTH_PORT=13005 ./scripts/setup.sh`.
 
 For hosted production set:
 

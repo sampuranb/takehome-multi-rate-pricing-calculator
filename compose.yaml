@@ -1,45 +1,75 @@
-name: multi-rate-pricing
+name: ${COMPOSE_PROJECT_NAME:-takehome-pricing}
 
 x-app-environment: &app-environment
-  DATABASE_URL: postgresql://${POSTGRES_USER:-pricing}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pricing}
-  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://host.docker.internal:3005}
-  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
-  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000}
+  DATABASE_URL: postgresql://pricing:${APP_DB_PASSWORD:?Run scripts/setup.sh first}@db:5432/pricing
+  BETTER_AUTH_URL: http://auth:3005
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run scripts/setup.sh first}
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+  DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${APP_PORT:-8000}
   DJANGO_DEBUG: "false"
-  DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-false}
-  DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
-  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
-  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-false}
-  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-false}
-  DJANGO_TRUST_PROXY_HEADERS: ${DJANGO_TRUST_PROXY_HEADERS:-false}
+  DJANGO_CSRF_COOKIE_SECURE: "false"
+  DJANGO_SECURE_SSL_REDIRECT: "false"
+  DJANGO_SECURE_HSTS_SECONDS: "0"
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "false"
+  DJANGO_SECURE_HSTS_PRELOAD: "false"
+  DJANGO_TRUST_PROXY_HEADERS: "false"
 
 services:
+  auth-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Run scripts/setup.sh first}
+      POSTGRES_DB: auth
+    volumes: ["auth-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks: [auth-db]
+
+  auth:
+    build:
+      context: "https://github.com/sampuranb/takehome-suite.git#00478b07258c418d0e03bab2a050e19c7efca77f:services/shared-auth"
+    restart: unless-stopped
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD}@auth-db:5432/auth
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Run scripts/setup.sh first}
+      BETTER_AUTH_URL: http://localhost:${AUTH_PORT:-3005}
+      TRUSTED_ORIGINS: http://localhost:${AUTH_PORT:-3005},http://localhost:${APP_PORT:-8000}
+    ports: ["127.0.0.1:${AUTH_PORT:-3005}:3005"]
+    networks: [edge, auth-db, shared-auth]
+
   db:
     image: postgres:17.10-alpine3.23
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-pricing}
-      POSTGRES_USER: ${POSTGRES_USER:-pricing}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: pricing
+      POSTGRES_USER: pricing
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Run scripts/setup.sh first}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 2s
+      test: ["CMD-SHELL", "pg_isready -U pricing -d pricing"]
+      interval: 3s
       timeout: 5s
-      retries: 20
-    volumes:
-      - pricing_postgres_data:/var/lib/postgresql/data
+      retries: 30
+    volumes: ["app-data:/var/lib/postgresql/data"]
+    networks: [app-db]
 
   migrate:
     build: .
-    environment: *app-environment
     command: ["python", "manage.py", "migrate", "--noinput"]
+    environment: *app-environment
     depends_on:
       db:
         condition: service_healthy
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     restart: "no"
+    networks: [app-db, shared-auth]
 
   web:
     build: .
@@ -48,22 +78,26 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    ports:
-      - "${APP_PORT:-8000}:8000"
+      auth:
+        condition: service_healthy
+    ports: ["127.0.0.1:${APP_PORT:-8000}:8000"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()",
-        ]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
       interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 20
       start_period: 10s
+    networks: [edge, app-db, shared-auth]
+
+networks:
+  edge:
+  shared-auth:
+    internal: true
+  auth-db:
+    internal: true
+  app-db:
+    internal: true
 
 volumes:
-  pricing_postgres_data:
+  auth-data:
+  app-data:
